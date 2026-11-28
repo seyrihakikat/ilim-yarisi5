@@ -1,0 +1,74 @@
+name: Derle (APK + Panel)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZIP varsa aç (en yeni)
+        run: |
+          ZIP="$(ls -t ./*.zip */*.zip 2>/dev/null | head -n1 || true)"
+          if [ -n "$ZIP" ]; then echo "ZIP açılıyor: $ZIP"; rm -rf _proje; mkdir _proje; unzip -q -o "$ZIP" -d _proje; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: stable
+          cache: true
+      - name: Derle (analiz, test, APK)
+        run: |
+          SCRIPT="$(find . -maxdepth 4 -path '*/tool/ci_build.sh' -print -quit)"
+          test -n "$SCRIPT" || { echo "tool/ci_build.sh bulunamadı"; exit 1; }
+          bash "$SCRIPT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ilim-yarisi-apk
+          path: '**/build/app/outputs/flutter-apk/app-release.apk'
+          if-no-files-found: error
+
+  panel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZIP varsa aç (en yeni)
+        run: |
+          ZIP="$(ls -t ./*.zip */*.zip 2>/dev/null | head -n1 || true)"
+          if [ -n "$ZIP" ]; then echo "ZIP açılıyor: $ZIP"; rm -rf _proje; mkdir _proje; unzip -q -o "$ZIP" -d _proje; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Panel kökünü bul
+        run: |
+          P="$(find . -maxdepth 4 -path '*/admin-panel/package.json' -not -path '*/node_modules/*' -print -quit)"
+          test -n "$P" || { echo "admin-panel bulunamadı"; exit 1; }
+          echo "PANEL=$(dirname "$P")" >> "$GITHUB_ENV"
+      - name: Test + TypeScript + build
+        run: cd "$PANEL" && npm install && npm test && npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.PANEL }}/dist
+
+  deploy-panel:
+    needs: panel
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
