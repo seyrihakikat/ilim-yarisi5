@@ -1,11 +1,5 @@
 name: Derle (APK + Panel)
 
-# Bu dosya deponun KÖKÜNDEKİ .github/workflows/ klasöründe olmalı. TEK workflow dosyası bırakın
-# (main.yml ve "build apk.yml" gibi eski kopyaları silin).
-# Depoya yalnızca ZIP yüklendiyse: en yeni ZIP otomatik açılır; proje kökü (pubspec.yaml) kendisi bulunur.
-# Flutter sürümü SABİT (3.35.5): Google Play'in hedef API 36 ve 16 KB sayfa boyutu şartı için
-# Gradle 8.12 + AGP 8.9.1 + compileSdk/targetSdk 36 ile uyumlu.
-
 on:
   push:
     branches: [main, master]
@@ -34,7 +28,6 @@ jobs:
           cache: true
       - name: Derle (analiz, test, APK + AAB)
         env:
-          # Repo Settings > Secrets and variables > Actions altında tanımlayın
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.KS_PASS }}
         run: |
@@ -74,7 +67,6 @@ jobs:
         with:
           path: ${{ env.PANEL }}/dist
 
-  # Paneli GitHub Pages'e yayınlar. Önce depoda: Settings > Pages > Source = "GitHub Actions".
   deploy-panel:
     needs: panel
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
