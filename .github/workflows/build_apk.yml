@@ -1,5 +1,11 @@
 name: Derle (APK + Panel)
 
+# Bu dosya deponun KÖKÜNDEKİ .github/workflows/ klasöründe olmalı. TEK workflow dosyası bırakın
+# (main.yml ve "build apk.yml" gibi eski kopyaları silin).
+# Depoya yalnızca ZIP yüklendiyse: en yeni ZIP otomatik açılır; proje kökü (pubspec.yaml) kendisi bulunur.
+# Flutter sürümü SABİT (3.35.5): Google Play'in hedef API 36 ve 16 KB sayfa boyutu şartı için
+# Gradle 8.12 + AGP 8.9.1 + compileSdk/targetSdk 36 ile uyumlu.
+
 on:
   push:
     branches: [main, master]
@@ -23,10 +29,14 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.27.4'
+          flutter-version: '3.35.5'
           channel: stable
           cache: true
-      - name: Derle (analiz, test, APK)
+      - name: Derle (analiz, test, APK + AAB)
+        env:
+          # Repo Settings > Secrets and variables > Actions altında tanımlayın
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
         run: |
           SCRIPT="$(find . -maxdepth 4 -path '*/tool/ci_build.sh' -print -quit)"
           test -n "$SCRIPT" || { echo "tool/ci_build.sh bulunamadı"; exit 1; }
@@ -35,6 +45,11 @@ jobs:
         with:
           name: ilim-yarisi-apk
           path: '**/build/app/outputs/flutter-apk/app-release.apk'
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ilim-yarisi-aab
+          path: '**/build/app/outputs/bundle/release/app-release.aab'
           if-no-files-found: error
 
   panel:
@@ -59,6 +74,7 @@ jobs:
         with:
           path: ${{ env.PANEL }}/dist
 
+  # Paneli GitHub Pages'e yayınlar. Önce depoda: Settings > Pages > Source = "GitHub Actions".
   deploy-panel:
     needs: panel
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
